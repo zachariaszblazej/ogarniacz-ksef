@@ -31,6 +31,7 @@ function setPath(key, p) {
     paths[key] = p;
     $('f-' + key).textContent = p;
     $('p-' + key).classList.add('set');
+    if (key === 'led') $('d-led').classList.add('hidden'); // data dotyczyła poprzednio dopasowanego pliku
     $('run').disabled = !(paths.inv && paths.xml && paths.pdf && paths.led);
 }
 
@@ -191,7 +192,9 @@ $('run').onclick = async () => {
     $('run').disabled = false;
     if (!res.ok) return showMsg('Błąd: ' + res.error);
 
-    const { matched, unmatched, already, total, months, plan, additions: adds, free } = res.result;
+    const { matched, unmatched, already, total, months, plan, additions: adds, free, ledgerMtimeMs } = res.result;
+    $('d-led').textContent = 'Data modyfikacji: ' + new Date(ledgerMtimeMs).toLocaleString('pl-PL');
+    $('d-led').classList.remove('hidden');
     fullPlan = plan;
     matchOn = plan.map(() => true);
     cellOff = new Set();
@@ -1059,6 +1062,7 @@ $('reset').onclick = async () => {
     paths.led = null;
     $('f-led').textContent = 'Nie wybrano pliku';
     $('p-led').classList.remove('set');
+    $('d-led').classList.add('hidden');
     clearSourcePaths();
     $('run').disabled = true;
     $('run').textContent = 'Dopasuj';

@@ -109,7 +109,7 @@ ipcMain.handle('match', async (_e, invoicesPath, ledgerPath, xmlDir, pdfFolder) 
         pdfDir = pdfFolder;
         last = { ledgerPath, mtimeMs, plan: result.plan, additions: result.additions, free: result.free, manual, manualUsed: new Map() };
         watchLedger(ledgerPath, mtimeMs);
-        return { ok: true, result };
+        return { ok: true, result: { ...result, ledgerMtimeMs: mtimeMs } };
     } catch (e) {
         return { ok: false, error: e.message };
     }
