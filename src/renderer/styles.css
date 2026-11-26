@@ -183,18 +183,59 @@ button.reject-btn:hover {
     color: #fff;
 }
 
-.msg {
-    padding: 8px 12px;
+.toasts {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .65);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    z-index: 30;
+}
+
+.toasts:empty {
+    display: none;
+}
+
+.toast {
+    width: min(560px, 100%);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
     border-radius: 4px;
     background: #3a2323;
     border: 1px solid var(--err);
     color: var(--err);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
 }
 
-.msg.info {
+.toast.info {
     background: #3a3023;
     border-color: var(--warn);
     color: var(--warn);
+}
+
+.toast-text {
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+
+button.toast-ok {
+    margin-top: 0;
+    flex: none;
+    padding: 2px 16px;
+    background: transparent;
+    color: inherit;
+    border-color: currentColor;
+    font-weight: 600;
+}
+
+button.toast-ok:hover {
+    background: rgba(255, 255, 255, .1);
 }
 
 .hidden {

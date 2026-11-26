@@ -84,7 +84,7 @@ $('b-bundle').onclick = async () => {
     const res = await api.pickBundle('Folder z fakturami (lista ZAKUP, folder XML, folder PDF)');
     if (!res) return;
     if (!res.ok) return showMsg('Błąd: ' + res.error);
-    $('msg').className = 'msg hidden';
+    clearMsgs();
     setPath('inv', res.inv);
     setPath('xml', res.xml);
     setPath('pdf', res.pdf);
@@ -135,11 +135,24 @@ function fill(tbody, rows, keys, numKey) {
     }
 }
 
+// Komunikaty jako toasty: zostają, dopóki użytkownik nie kliknie OK
 function showMsg(text, info) {
-    const m = $('msg');
-    m.textContent = text;
-    m.className = 'msg' + (info ? ' info' : '');
+    const t = document.createElement('div');
+    t.className = 'toast' + (info ? ' info' : '');
+    t.setAttribute('role', 'alert');
+    const p = document.createElement('span');
+    p.className = 'toast-text';
+    p.textContent = text;
+    const ok = document.createElement('button');
+    ok.className = 'toast-ok';
+    ok.textContent = 'OK';
+    ok.onclick = () => t.remove();
+    t.append(p, ok);
+    $('toasts').append(t);
+    ok.focus(); // Enter lub spacja zamyka toast; reszta programu jest zablokowana nakładką
 }
+
+const clearMsgs = () => $('toasts').replaceChildren();
 
 // Okno potwierdzenia: pierwszy przycisk -> true, drugi lub Esc -> false (zamyka tylko to okno)
 function askConfirm(text, okLabel = 'OK', cancelLabel = 'Anuluj') {
@@ -170,7 +183,7 @@ async function confirmDiscard() {
 
 $('run').onclick = async () => {
     if (!(await confirmDiscard())) return;
-    $('msg').className = 'msg hidden';
+    clearMsgs();
     $('run').disabled = true;
     $('run').textContent = 'Liczę…';
     const res = await api.match(paths.inv, paths.led, paths.xml, paths.pdf);
@@ -1043,7 +1056,7 @@ $('reset').onclick = async () => {
     clearSourcePaths();
     $('run').disabled = true;
     $('run').textContent = 'Dopasuj';
-    $('msg').className = 'msg hidden';
+    clearMsgs();
     $('stats').classList.add('hidden');
     for (const id of ['s-total', 's-ok', 's-rej', 's-bad', 's-already']) $(id).textContent = '0';
     $('t-ok').replaceChildren();
