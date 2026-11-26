@@ -8,11 +8,28 @@ const { scanBundle } = require('./bundle');
 
 let last = null; // { ledgerPath, mtimeMs, plan }
 let pdfDir = null; // folder z PDF-ami z ostatniego dopasowania
+let watchedLedger = null; // plik ewidencji obserwowany pod kątem zmian po dopasowaniu
+
+// Po dopasowaniu pilnujemy pliku ewidencji: zmiana (np. zapis w Excelu) od razu informuje użytkownika, zanim zmarnuje czas na pracę na starych danych
+function stopWatchingLedger() {
+    if (watchedLedger) fs.unwatchFile(watchedLedger);
+    watchedLedger = null;
+}
+
+function watchLedger(file, mtimeMs) {
+    stopWatchingLedger();
+    watchedLedger = file;
+    fs.watchFile(file, { interval: 2000 }, cur => {
+        if (cur.mtimeMs === mtimeMs) return;
+        stopWatchingLedger();
+        if (mainWindow) mainWindow.webContents.send('ledger-changed');
+    });
+}
 
 // Wszystkie kopie zapasowe w jednym miejscu: %APPDATA%\<nazwa aplikacji>\backups
 const backupsDir = () => path.join(app.getPath('userData'), 'backups');
 
-ipcMain.handle('reset', () => { last = null; return true; });
+ipcMain.handle('reset', () => { stopWatchingLedger(); last = null; return true; });
 ipcMain.handle('version', () => app.getVersion());
 
 ipcMain.handle('open-backups', async () => {
@@ -87,9 +104,11 @@ ipcMain.handle('open-pdf', async (_e, ksef) => {
 ipcMain.handle('match', async (_e, invoicesPath, ledgerPath, xmlDir, pdfFolder) => {
     try {
         const mtimeMs = fs.statSync(ledgerPath).mtimeMs;
+        stopWatchingLedger();
         const { manual, ...result } = await run(invoicesPath, ledgerPath, xmlDir, pdfFolder);
         pdfDir = pdfFolder;
         last = { ledgerPath, mtimeMs, plan: result.plan, additions: result.additions, free: result.free, manual, manualUsed: new Map() };
+        watchLedger(ledgerPath, mtimeMs);
         return { ok: true, result };
     } catch (e) {
         return { ok: false, error: e.message };
@@ -201,6 +220,7 @@ ipcMain.handle('apply', async (_e, selection) => {
 
         if (!filtered.length && !adds.length) throw new Error('Nie wybrano żadnych zmian do zapisania.');
         const r = await applyPlan(last.ledgerPath, filtered, backupsDir(), adds);
+        stopWatchingLedger(); // własny zapis nie ma wywoływać ostrzeżenia
         last = null; // plan zużyty - wymagaj ponownego dopasowania
         return { ok: true, ...r };
     } catch (e) {

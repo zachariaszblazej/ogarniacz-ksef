@@ -1046,6 +1046,12 @@ $('m-ok').onclick = async () => {
 
 $('open-backups').onclick = () => api.openBackups();
 
+// Plik ewidencji zmienił się po dopasowaniu: wyniki są nieaktualne
+api.onLedgerChanged(() => {
+    if ($('stats').classList.contains('hidden')) return;
+    showMsg('Plik ewidencji został zmodyfikowany po wykonaniu dopasowania. Wyniki są nieaktualne – nie zapiszą się do pliku. Kliknij „Dopasuj” ponownie, aby zacząć od nowa.');
+});
+
 // ---- Wyczyść wszystko: powrót do stanu początkowego ----
 $('reset').onclick = async () => {
     if (!(await confirmDiscard())) return;

@@ -13,4 +13,5 @@ contextBridge.exposeInMainWorld('api', {
     openHelp: () => ipcRenderer.invoke('open-help'),
     manualMatch: (nearId, key) => ipcRenderer.invoke('manual-match', nearId, key),
     manualUnmatch: planId => ipcRenderer.invoke('manual-unmatch', planId),
+    onLedgerChanged: cb => ipcRenderer.on('ledger-changed', () => cb()),
 });
