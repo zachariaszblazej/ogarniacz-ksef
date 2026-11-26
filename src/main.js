@@ -8,23 +8,43 @@ const { scanBundle } = require('./bundle');
 
 let last = null; // { ledgerPath, mtimeMs, plan }
 let pdfDir = null; // folder z PDF-ami z ostatniego dopasowania
-let watchedLedger = null; // plik ewidencji obserwowany pod kątem zmian po dopasowaniu
+let watchTimer = null; // timer obserwujący plik ewidencji po dopasowaniu
 
-// Po dopasowaniu pilnujemy pliku ewidencji: zmiana (np. zapis w Excelu) od razu informuje użytkownika, zanim zmarnuje czas na pracę na starych danych
+// Plik otwarty w Excelu jest zablokowany do zapisu: próba otwarcia do zapisu kończy się wtedy błędem EBUSY/EPERM/EACCES
+function isLedgerLocked(file) {
+    try {
+        fs.closeSync(fs.openSync(file, 'r+'));
+        return false;
+    } catch (e) {
+        return ['EBUSY', 'EPERM', 'EACCES'].includes(e.code);
+    }
+}
+
+// Po dopasowaniu pilnujemy pliku ewidencji: zmiana (np. zapis w Excelu) albo otwarcie go w Excelu od razu informuje użytkownika,
+// zanim zmarnuje czas na pracę na starych danych lub na zapis, który się nie uda
 function stopWatchingLedger() {
-    if (watchedLedger) fs.unwatchFile(watchedLedger);
-    watchedLedger = null;
+    if (watchTimer) clearInterval(watchTimer);
+    watchTimer = null;
 }
 
 function watchLedger(file, mtimeMs) {
     stopWatchingLedger();
-    watchedLedger = file;
-    fs.watchFile(file, { interval: 2000 }, cur => {
-        if (cur.mtimeMs === mtimeMs) return;
-        stopWatchingLedger();
-        if (mainWindow) mainWindow.webContents.send('ledger-changed');
-    });
+    let wasLocked = isLedgerLocked(file); // ostrzegamy tylko przy przejściu ze stanu zamkniętego do otwartego
+    watchTimer = setInterval(() => {
+        let cur;
+        try { cur = fs.statSync(file).mtimeMs; } catch { cur = null; }
+        if (cur !== mtimeMs) {
+            stopWatchingLedger();
+            if (mainWindow) mainWindow.webContents.send('ledger-changed');
+            return;
+        }
+        const locked = isLedgerLocked(file);
+        if (locked && !wasLocked && mainWindow) mainWindow.webContents.send('ledger-open');
+        wasLocked = locked;
+    }, 2000);
 }
+
+ipcMain.handle('ledger-locked', (_e, file) => typeof file === 'string' && isLedgerLocked(file));
 
 // Wszystkie kopie zapasowe w jednym miejscu: %APPDATA%\<nazwa aplikacji>\backups
 const backupsDir = () => path.join(app.getPath('userData'), 'backups');
@@ -219,8 +239,14 @@ ipcMain.handle('apply', async (_e, selection) => {
         const adds = assignFreeRows(selectedAdds, last.free);
 
         if (!filtered.length && !adds.length) throw new Error('Nie wybrano żadnych zmian do zapisania.');
-        const r = await applyPlan(last.ledgerPath, filtered, backupsDir(), adds);
-        stopWatchingLedger(); // własny zapis nie ma wywoływać ostrzeżenia
+        stopWatchingLedger(); // własny zapis nie ma wywoływać ostrzeżeń
+        let r;
+        try {
+            r = await applyPlan(last.ledgerPath, filtered, backupsDir(), adds);
+        } catch (err) {
+            watchLedger(last.ledgerPath, last.mtimeMs); // zapis się nie udał: plan nadal obowiązuje
+            throw err;
+        }
         last = null; // plan zużyty - wymagaj ponownego dopasowania
         return { ok: true, ...r };
     } catch (e) {

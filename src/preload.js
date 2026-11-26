@@ -14,4 +14,6 @@ contextBridge.exposeInMainWorld('api', {
     manualMatch: (nearId, key) => ipcRenderer.invoke('manual-match', nearId, key),
     manualUnmatch: planId => ipcRenderer.invoke('manual-unmatch', planId),
     onLedgerChanged: cb => ipcRenderer.on('ledger-changed', () => cb()),
+    onLedgerOpen: cb => ipcRenderer.on('ledger-open', () => cb()),
+    ledgerLocked: file => ipcRenderer.invoke('ledger-locked', file),
 });

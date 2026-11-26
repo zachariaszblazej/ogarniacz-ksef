@@ -36,7 +36,13 @@ function setPath(key, p) {
 }
 
 $('b-inv').onclick = async () => setPath('inv', await api.pickFile('Lista faktur od księgowej'));
-$('b-led').onclick = async () => setPath('led', await api.pickFile('Ewidencja operacji finansowych'));
+const LEDGER_OPEN_MSG = 'Plik ewidencji jest otwarty (prawdopodobnie w Excelu). Dopasowanie zadziała, ale zapis zmian będzie możliwy dopiero po zamknięciu pliku.';
+
+$('b-led').onclick = async () => {
+    const p = await api.pickFile('Ewidencja operacji finansowych');
+    setPath('led', p);
+    if (p && await api.ledgerLocked(p)) showMsg(LEDGER_OPEN_MSG);
+};
 $('b-xml').onclick = async () => setPath('xml', await api.pickDir('Folder z fakturami XML (nr KSEF.xml)'));
 $('b-pdf').onclick = async () => setPath('pdf', await api.pickDir('Folder z fakturami PDF (nr KSEF.pdf)'));
 
@@ -195,6 +201,7 @@ $('run').onclick = async () => {
     const { matched, unmatched, already, total, months, plan, additions: adds, free, ledgerMtimeMs } = res.result;
     $('d-led').textContent = 'Data modyfikacji: ' + new Date(ledgerMtimeMs).toLocaleString('pl-PL');
     $('d-led').classList.remove('hidden');
+    if (await api.ledgerLocked(paths.led)) showMsg(LEDGER_OPEN_MSG);
     fullPlan = plan;
     matchOn = plan.map(() => true);
     cellOff = new Set();
@@ -1053,6 +1060,12 @@ $('open-backups').onclick = () => api.openBackups();
 api.onLedgerChanged(() => {
     if ($('stats').classList.contains('hidden')) return;
     showMsg('Plik ewidencji został zmodyfikowany po wykonaniu dopasowania. Wyniki są nieaktualne – nie zapiszą się do pliku. Kliknij „Dopasuj” ponownie, aby zacząć od nowa.');
+});
+
+// Plik ewidencji został otwarty (np. w Excelu) już po dopasowaniu: zapis się nie uda, dopóki go nie zamkniesz
+api.onLedgerOpen(() => {
+    if ($('stats').classList.contains('hidden')) return;
+    showMsg('Plik ewidencji został otwarty (prawdopodobnie w Excelu). Zamknij go przed zapisem zmian, bo inaczej zapis się nie uda.');
 });
 
 // ---- Wyczyść wszystko: powrót do stanu początkowego ----
